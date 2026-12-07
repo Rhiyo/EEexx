@@ -16,11 +16,22 @@ What it changes:
   - A Lua stack leak in op403 (screen effects) when a mod's immunity function errors, and the main-loop stack dump
     that printed the whole leaked stack every frame, slowing the game down over time
     ([EEex#150](https://github.com/Bubb13/EEex/issues/150)).
-  - Uncapped FPS: no logic fast-forward after long stalls, 30 FPS while minimised or alt-tabbed
-    ([EEex#124](https://github.com/Bubb13/EEex/issues/124)), no crash on a reported 0 Hz refresh rate.
+  - Uncapped FPS: see below ([EEex#124](https://github.com/Bubb13/EEex/issues/124)).
   - Loader: pattern cache only trusted after a complete, successful search and keyed on the exe's name, size and
     time; the loader never launches itself; failures under Wine show a message instead of hanging or failing
     silently.
+
+- **Rewritten frame pacing for uncapped FPS** (`FramePacer`, tested with a simulated clock in CI). Compared with
+  upstream on the same simulated loop:
+
+  | Situation | Upstream v1.3.1 | EEexx |
+  |---|---|---|
+  | Game speed just after a 3 s stall (area load) | 70 ticks/s (fast-forward) | 30 ticks/s |
+  | Alt-tabbed, VSync off, no limit | 516 FPS | 30 FPS |
+  | FPS limit 141 | 139.9 FPS | 141 FPS |
+  | Display reports 1 Hz ("hardware default") | 1 FPS | 60 FPS |
+
+  Sleeps also use a high-resolution timer where Windows supports it, so less CPU is spent busy-waiting.
 
 Mods that depend on EEex keep working: the installer is still `EEex.tp2` and the Lua API is unchanged.
 
