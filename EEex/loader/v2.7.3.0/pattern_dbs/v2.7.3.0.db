@@ -48,3 +48,18 @@ Operations=ADD 15
 [Hook-CGameSprite::UseItemPoint()-ItemAnimSequenceSscanfCall]
 Pattern=488B4DB74C8D4597
 Operations=ADD 15
+
+
+; Opcode #180 (CGameEffectRestrictEquipItem) item restrictions
+
+[Hook-CInfGame::GetItemTint()-CheckItemUsableCall]
+Pattern=4D8B6CD408
+Operations=ADD 30
+
+[Hook-CInfGame::CheckItemUsable(short,CItem*,ulong&,int)-CheckItemUsableCall]
+Pattern=663914CE
+Operations=ADD 25
+
+[Hook-CGameSprite::UseItem()-ItemTypeUseOnListCall]
+Pattern=B948180000
+Operations=ADD 11
