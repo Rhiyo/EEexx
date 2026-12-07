@@ -1,3 +1,31 @@
+# EEexx
+
+**EEexx is a fork of [EEex](https://github.com/Bubb13/EEex) v1.3.1 (plus the unreleased `devel` commits) by
+[Rhiyo](https://github.com/Rhiyo). Version: v1.3.1x.** The C++ side lives in
+[Rhiyo/EEexx-InfinityLoader](https://github.com/Rhiyo/EEexx-InfinityLoader) (fork of Bubb13/InfinityLoader).
+
+What it changes:
+
+- **No launcher needed.** A `version.dll` in the game folder starts EEex when the game is launched normally, so
+  Steam's Play button, the Steam overlay and other launchers work. `InfinityLoader.exe` still works too. Turn it off
+  with `UseVersionProxy=0` in `InfinityLoader.ini`.
+  - **Linux / Steam Deck (Proton):** Wine prefers its own `version.dll`, so tell it to use the game's copy once:
+    `WINEPREFIX=<prefix> wine reg add 'HKCU\Software\Wine\AppDefaults\Baldur.exe\DllOverrides' /v version /t REG_SZ /d native,builtin /f`
+    (the Steam prefix is `steamapps/compatdata/<app id>/pfx`; use the game's exe name).
+- **Bug fixes:**
+  - A Lua stack leak in op403 (screen effects) when a mod's immunity function errors, and the main-loop stack dump
+    that printed the whole leaked stack every frame, slowing the game down over time
+    ([EEex#150](https://github.com/Bubb13/EEex/issues/150)).
+  - Uncapped FPS: no logic fast-forward after long stalls, 30 FPS while minimised or alt-tabbed
+    ([EEex#124](https://github.com/Bubb13/EEex/issues/124)), no crash on a reported 0 Hz refresh rate.
+  - Loader: pattern cache only trusted after a complete, successful search and keyed on the exe's name, size and
+    time; the loader never launches itself; failures under Wine show a message instead of hanging or failing
+    silently.
+
+Mods that depend on EEex keep working: the installer is still `EEex.tp2` and the Lua API is unchanged.
+
+---
+
 # ![EEex Logo](EEex.png)
 
 - [Overview](#overview)
