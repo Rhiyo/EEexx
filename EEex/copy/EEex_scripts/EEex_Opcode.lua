@@ -39,7 +39,8 @@ function EEex_Opcode_Private_ApplyExtraMeleeEffects(sprite, targetSprite)
 			return -- continue
 		end
 
-		pExtraEffect = effect:virtual_Copy()
+		-- EEexx fix: was an accidental global
+		local pExtraEffect = effect:virtual_Copy()
 
 		pExtraEffect.m_sourceId = sprite.m_id
 		pExtraEffect.m_source.x = sprite.m_pos.x
@@ -65,7 +66,8 @@ function EEex_Opcode_Private_ApplyExtraRangedEffects(sprite, targetSprite)
 			return -- continue
 		end
 
-		pExtraEffect = effect:virtual_Copy()
+		-- EEexx fix: was an accidental global
+		local pExtraEffect = effect:virtual_Copy()
 
 		pExtraEffect.m_sourceId = sprite.m_id
 		pExtraEffect.m_source.x = sprite.m_pos.x
@@ -75,6 +77,8 @@ function EEex_Opcode_Private_ApplyExtraRangedEffects(sprite, targetSprite)
 		pExtraEffect.m_target.x = targetSprite.m_pos.x
 		pExtraEffect.m_target.y = targetSprite.m_pos.y
 
+		-- EEexx fix: the cases below previously passed the effect userdata itself to EEex_BOr(), which
+		-- reads it as 0 and overwrote m_flags with the bare bit instead of OR-ing it into the existing flags.
 		EEex_Utility_Switch(pExtraEffect.m_targetType, {
 			[1] = function()
 				local addEffectMessage = EEex_NewUD("CMessageAddEffect")
@@ -83,24 +87,24 @@ function EEex_Opcode_Private_ApplyExtraRangedEffects(sprite, targetSprite)
 				EngineGlobals.g_pBaldurChitin.m_cMessageHandler:AddMessage(addEffectMessage, false)
 			end,
 			[3] = function()
-				pExtraEffect.m_flags = EEex_BOr(pExtraEffect, 4)
+				pExtraEffect.m_flags = EEex_BOr(pExtraEffect.m_flags, 4)
 				sprite:ApplyEffectToParty(pExtraEffect)
 				pExtraEffect:virtual_Destruct(true)
 			end,
 			[4] = function()
-				pExtraEffect.m_flags = EEex_BOr(pExtraEffect, 4)
+				pExtraEffect.m_flags = EEex_BOr(pExtraEffect.m_flags, 4)
 				-- CGameEffect* effect, int ignoreParty, int useSpecifics, byte specifics, CGameObject* pIgnore
 				sprite.m_pArea:ApplyEffect(pExtraEffect, false, false, 0, nil)
 				pExtraEffect:virtual_Destruct(true)
 			end,
 			[5] = function()
-				pExtraEffect.m_flags = EEex_BOr(pExtraEffect, 4)
+				pExtraEffect.m_flags = EEex_BOr(pExtraEffect.m_flags, 4)
 				-- CGameEffect* effect, int ignoreParty, int useSpecifics, byte specifics, CGameObject* pIgnore
 				sprite.m_pArea:ApplyEffect(pExtraEffect, true, false, 0, nil)
 				pExtraEffect:virtual_Destruct(true)
 			end,
 			[6] = function()
-				pExtraEffect.m_flags = EEex_BOr(pExtraEffect, 4)
+				pExtraEffect.m_flags = EEex_BOr(pExtraEffect.m_flags, 4)
 				if sprite:getPortraitIndex() == -1 then
 					-- CGameEffect* effect, int ignoreParty, int useSpecifics, byte specifics, CGameObject* pIgnore
 					sprite.m_pArea:ApplyEffect(pExtraEffect, false, true, sprite.m_typeAI.m_Specifics, nil)
@@ -110,17 +114,17 @@ function EEex_Opcode_Private_ApplyExtraRangedEffects(sprite, targetSprite)
 				pExtraEffect:virtual_Destruct(true)
 			end,
 			[7] = function()
-				pExtraEffect.m_flags = EEex_BOr(pExtraEffect, 4)
+				pExtraEffect.m_flags = EEex_BOr(pExtraEffect.m_flags, 4)
 				pExtraEffect:virtual_Destruct(true)
 			end,
 			[8] = function()
-				pExtraEffect.m_flags = EEex_BOr(pExtraEffect, 4)
+				pExtraEffect.m_flags = EEex_BOr(pExtraEffect.m_flags, 4)
 				-- CGameEffect* effect, int ignoreParty, int useSpecifics, byte specifics, CGameObject* pIgnore
 				sprite.m_pArea:ApplyEffect(pExtraEffect, false, false, 0, sprite)
 				pExtraEffect:virtual_Destruct(true)
 			end,
 			[9] = function()
-				pExtraEffect.m_flags = EEex_BOr(pExtraEffect, 8)
+				pExtraEffect.m_flags = EEex_BOr(pExtraEffect.m_flags, 8)
 				sprite.m_curProjectile:AddEffect(pExtraEffect)
 			end },
 			function()

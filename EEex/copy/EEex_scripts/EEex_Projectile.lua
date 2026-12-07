@@ -600,7 +600,8 @@ CProjectile.getType = EEex_Projectile_GetType
 
 function EEex_Projectile_IsOfType(projectile, checkType)
 	local projType = projectile:getType()
-	return EEex_BAnd(EEex_Projectile_Private_Inheritance[projType], checkType) ~= 0x0
+	-- EEexx fix: Unknown has no inheritance entry; EEex_BAnd(nil) read it as 0, so isOfType(Unknown) was always false
+	return EEex_BAnd(EEex_Projectile_Private_Inheritance[projType] or projType, checkType) ~= 0x0
 end
 CProjectile.isOfType = EEex_Projectile_IsOfType
 

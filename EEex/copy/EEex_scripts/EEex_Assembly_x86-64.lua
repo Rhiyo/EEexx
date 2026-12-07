@@ -487,7 +487,7 @@ function EEex_Assembly_Private_WriteUnwindInfo(unwindInfo, prologInfo, chainToRu
 			EEex_WriteU8(unwindCode, prologAction.prologOffset)                                          -- CodeOffset
 			EEex_WriteU8(unwindCode + 0x1, EEex_BOr(EEex_LShift((prologAction.size - 0x8) / 8, 0x4), 2)) -- OpInfo:4 | UnwindOp:4
 
-		elseif EEex_Assembly_Private_PrologAction.SAVE_NONVOLATILE_REGISTER then
+		elseif action == EEex_Assembly_Private_PrologAction.SAVE_NONVOLATILE_REGISTER then -- was missing `action ==` (always true)
 
 			local registerMapping = EEex_Assembly_Private_RegisterUnwindMapping[prologAction.register]
 			if registerMapping == nil then EEex_Error("Unknown register mapping") end
@@ -1706,8 +1706,10 @@ function EEex_GenLuaCall(funcName, meta)
 		genArgPushes2(),
 		{[[
 			#ALIGN
-			mov qword ptr ss:[rsp+8], 0                       ; k
-			mov qword ptr ss:[rsp], 0                         ; ctx
+			; pcallk's 5th/6th args live above the 32-byte home space (reserved at localCallArgsTop = 32),
+			; not at [rsp]/[rsp+8], which is the callee's register home space
+			mov qword ptr ss:[rsp+40], 0                      ; k
+			mov qword ptr ss:[rsp+32], 0                      ; ctx
 			mov r9, ]], errorFunc and -(2 + numArgs) or 0, [[ ; errfunc
 			mov r8, ]], numRet, [[                            ; nresults
 			mov rdx, ]], numArgs, [[                          ; nargs

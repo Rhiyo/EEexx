@@ -307,7 +307,8 @@ function EEex_Sprite_ForAllOfTypeInRange(sprite, aiObjectType, range, func, bChe
 				local resultPtrList = manager:getUD("resultPtrList")
 				area:GetAllInRange2(vertListPos, spritePos, aiObjectType, range,
 					terrainTable or sprite:virtual_GetVisibleTerrainTable(),
-					resultPtrList, bCheckForLineOfSight or 1, bCheckForNonSprites or 0)
+					-- EEexx fix: `bCheckForLineOfSight or 1` turned an explicit `false` back into "check LOS"
+					resultPtrList, EEex_Utility_Default(bCheckForLineOfSight, 1), bCheckForNonSprites or 0)
 				EEex_Utility_IterateCPtrList(resultPtrList, function(objectID)
 					func(EEex_GameObject_Get(objectID))
 				end)
@@ -956,7 +957,7 @@ function EEex_Sprite_DisplayTextRef(sprite, text, optionalArgs)
 	message.m_moveToTop          = false
 	message.m_overHead           = optionalArgs["overHead"] or false
 	message.m_overrideDialogMode = false
-	message.m_bPlaySound         = optionalArgs["playSound"] or true
+	message.m_bPlaySound         = EEex_Utility_Default(optionalArgs["playSound"], true) -- EEexx fix: `or true` ignored false
 
 	EngineGlobals.g_pBaldurChitin.m_cMessageHandler:AddMessage(message, false)
 end
@@ -1115,13 +1116,15 @@ function EEex_Sprite_Private_DetermineSpriteMarshalHandlerNumberInfo(number)
 			EEex_Error("Number too large to be marshalled in creature handler")
 		end
 	else
-		if number >= -0x100 then
+		-- EEexx fix: the signed ranges were the unsigned widths (e.g. -200 was stored as INT8 and read back as 56).
+		-- Values are now placed in the narrowest type that round-trips; existing saved data still reads the same.
+		if number >= -0x80 then
 			return EEex_Sprite_Private_MarshalHandlerFieldType.INT8, EEex_Write8, 1
-		elseif number >= -0x10000 then
+		elseif number >= -0x8000 then
 			return EEex_Sprite_Private_MarshalHandlerFieldType.INT16, EEex_Write16, 2
-		elseif number >= -0x100000000 then
+		elseif number >= -0x80000000 then
 			return EEex_Sprite_Private_MarshalHandlerFieldType.INT32, EEex_Write32, 4
-		elseif number >= -0x10000000000000000 then
+		elseif number >= -0x8000000000000000 then
 			return EEex_Sprite_Private_MarshalHandlerFieldType.INT64, EEex_Write64, 8
 		else
 			EEex_Error("Number too large to be marshalled in creature handler")
@@ -1286,6 +1289,13 @@ function EEex_Sprite_Hook_CalculateExtraEffectListMarshalSize(sprite)
 	if EEex_Debug_DisableExtraCreatureMarshalling then
 		return 0
 	end
+
+	-- EEexx fix: start from a clean state so data left over from an earlier marshal that never reached
+	-- EEex_Sprite_Hook_WriteExtraEffectListMarshal() (e.g. a Lua error) can't be written into this sprite.
+	EEex_Sprite_Private_CurrentSpriteMarshalHandlerData = {}
+	EEex_Sprite_Private_CurrentSpriteMarshalHandlerData_TableSize = 0
+	EEex_Sprite_Private_CurrentSpriteMarshalHandlerData_TableToMeta = {}
+	EEex_Sprite_Private_CurrentSpriteMarshalHandlerData_MemorySize = 0
 
 	local addTableExport = function(handlerName, toExport)
 		if toExport == nil then
@@ -1506,9 +1516,12 @@ end
 function EEex_Sprite_Hook_OnDamageEffectDone(effect, sourceSprite, targetSprite)
 
 	local actionID = targetSprite.m_curAction.m_actionID
-	if EEex_Sprite_Private_DisruptableActions[actionID] then
+	-- EEexx fix: consume the saved HP so a stale value from another effect / sprite is never reused
+	local startingHP = EEex_Sprite_Private_SavedDamageEffectTargetStartingHP
+	EEex_Sprite_Private_SavedDamageEffectTargetStartingHP = nil
+	if startingHP ~= nil and EEex_Sprite_Private_DisruptableActions[actionID] then
 
-		local damageTaken = EEex_Sprite_Private_SavedDamageEffectTargetStartingHP - targetSprite.m_baseStats.m_hitPoints
+		local damageTaken = startingHP - targetSprite.m_baseStats.m_hitPoints
 		if damageTaken > 0 then
 
 			local effectCopy = effect:virtual_Copy()

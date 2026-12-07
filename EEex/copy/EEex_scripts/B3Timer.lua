@@ -155,7 +155,10 @@ function B3Timer_Private_Menu_Tick()
 		local portraitEntry = B3Timer_Private_TemplateInstancesByPortrait[portraitIndex]
 		local sprite = EEex_Sprite_GetInPortrait(portraitIndex)
 
-		if sprite then
+		if portraitEntry == nil then
+			-- No timer instances were created for this portrait (e.g. a UI with fewer / differently
+			-- indexed portraits); indexing nil below would error on every tick
+		elseif sprite then
 
 			local portraitInstanceStartX = {}
 			local portraitInstanceCurX = {}

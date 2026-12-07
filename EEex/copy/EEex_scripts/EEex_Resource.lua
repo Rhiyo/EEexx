@@ -156,14 +156,17 @@ function EEex_Resource_Demand(resref, extension)
 end
 
 function EEex_Resource_GetSpellAbility(spellHeader, abilityIndex)
-	if spellHeader.abilityCount <= abilityIndex then return end
+	-- EEexx fix: also reject negative indices (they would read before the ability array)
+	if abilityIndex < 0 or spellHeader.abilityCount <= abilityIndex then return end
 	return EEex_PtrToUD(EEex_UDToPtr(spellHeader) + spellHeader.abilityOffset + Spell_ability_st.sizeof * abilityIndex, "Spell_ability_st")
 end
 Spell_Header_st.getAbility = EEex_Resource_GetSpellAbility
 
 function EEex_Resource_GetItemAbility(itemHeader, abilityIndex)
-	if itemHeader.abilityCount <= abilityIndex then return end
-	return EEex_PtrToUD(EEex_UDToPtr(itemHeader) + itemHeader.abilityOffset + Item_Header_st.sizeof * abilityIndex, "Item_ability_st")
+	-- EEexx fix: also reject negative indices (they would read before the ability array)
+	if abilityIndex < 0 or itemHeader.abilityCount <= abilityIndex then return end
+	-- EEexx fix: the stride is the size of an ability entry, not of the item header
+	return EEex_PtrToUD(EEex_UDToPtr(itemHeader) + itemHeader.abilityOffset + Item_ability_st.sizeof * abilityIndex, "Item_ability_st")
 end
 Item_Header_st.getAbility = EEex_Resource_GetItemAbility
 
@@ -748,7 +751,8 @@ CAIIdList.getCount = EEex_Resource_GetIDSCount
 function EEex_Resource_GetIDSEntry(ids, id)
 	local array = ids.m_pIdArray
 	if array then
-		return id < ids.m_nArray and array:get(id) or nil
+		-- EEexx fix: a negative id indexed before the start of the cache array
+		return id >= 0 and id < ids.m_nArray and array:get(id) or nil
 	else
 		local found = nil
 		ids:iterateEntries(function(entry)
@@ -1029,7 +1033,8 @@ EEex_GameState_AddInitializedListener(function()
 
 				for columnIndex = 0, lastColumnIndex do
 
-					itemCategory = EEex_Resource_ItemCategorySymbolToIDS(data:getColumnLabel(columnIndex))
+					local itemCategory = EEex_Resource_ItemCategorySymbolToIDS( -- EEexx fix: was an accidental global
+						data:getColumnLabel(columnIndex))
 
 					if itemCategory ~= nil then
 						local value = data:getAtPoint(columnIndex, rowIndex) == "1"

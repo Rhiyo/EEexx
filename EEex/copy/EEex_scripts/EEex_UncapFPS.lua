@@ -391,11 +391,12 @@ EEex_Menu_AddMainFileLoadedListener(function()
 
 			local memorizationFlashInstance = memorizationFlashes[instanceId]
 
-			if memorizationFlashInstance[1] == true then
+			-- Guard: an instance without a flash entry would otherwise raise an error every rendered frame
+			if memorizationFlashInstance ~= nil and memorizationFlashInstance[1] == true then
 
 				local curTime = EEex_Utility_GetMicroseconds()
 
-				if memorizationFlashInstance.firstRender then
+				if memorizationFlashInstance.firstRender or memorizationFlashInstance.startTime == nil then
 					memorizationFlashInstance.firstRender = false
 					memorizationFlashInstance.startTime = curTime
 				end
@@ -441,7 +442,7 @@ function EEex_UncapFPS_LuaHook_CheckKeyboardScroll()
 	end
 
 	local keymap = game.m_pKeymap
-	mappedKeys = {
+	local mappedKeys = { -- local: was leaking into _G
 		[1] = keymap:get(33), -- Up
 		[2] = keymap:get(34), -- Right
 		[3] = keymap:get(35), -- Down

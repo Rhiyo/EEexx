@@ -200,14 +200,15 @@ EEex_Menu_AddMainFileLoadedListener(function()
 	EEex_Menu_LoadFile("B3EffMen")
 	local actionbarMenu = EEex_Menu_Find("WORLD_ACTIONBAR")
 
-	local oldActionbarOnOpen = EEex_Menu_GetItemFunction(actionbarMenu.reference_onOpen)
+	-- `or function() end`: the menu may not define onOpen/onClose (calling nil would error)
+	local oldActionbarOnOpen = EEex_Menu_GetItemFunction(actionbarMenu.reference_onOpen) or function() end
 	EEex_Menu_SetItemFunction(actionbarMenu.reference_onOpen, function()
 		local openResult = oldActionbarOnOpen()
 		B3EffectMenu_Private_Open()
 		return openResult
 	end)
 
-	local oldActionbarOnClose = EEex_Menu_GetItemFunction(actionbarMenu.reference_onClose)
+	local oldActionbarOnClose = EEex_Menu_GetItemFunction(actionbarMenu.reference_onClose) or function() end
 	EEex_Menu_SetItemFunction(actionbarMenu.reference_onClose, function()
 		B3EffectMenu_Private_Close()
 		return oldActionbarOnClose()

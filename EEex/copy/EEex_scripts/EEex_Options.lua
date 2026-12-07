@@ -2699,7 +2699,8 @@ end
 
 function EEex_Options_Option:_read()
 	local storage = self.storage
-	if storage == nil then return end
+	-- `storage` is optional; without it the option starts at its default (was nil, which breaks e.g. ClampedAccessor)
+	if storage == nil then return self:_getDefault() end
 	return storage:read(self)
 end
 
@@ -4163,7 +4164,8 @@ end
 --=-=-=-=-=-==
 
 function EEex_Options_Private_KeybindResetPulse(instanceData)
-	instanceData.currentAlpha, instanceData.currentBlue, instanceData.currentGreen, instanceData.currentRed = EEex_Options_Private_UnpackColor(startColor)
+	-- Was `UnpackColor(startColor)`, reading an undefined global
+	instanceData.currentAlpha, instanceData.currentBlue, instanceData.currentGreen, instanceData.currentRed = EEex_Options_Private_UnpackColor(instanceData.startColor)
 	instanceData.currentColor = instanceData.startColor
 	instanceData.direction = true
 end

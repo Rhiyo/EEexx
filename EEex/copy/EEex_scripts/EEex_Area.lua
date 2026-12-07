@@ -146,7 +146,8 @@ function EEex_Area_ForAllOfTypeInRange(area, centerX, centerY, aiObjectType, ran
 		function(manager)
 			local resultPtrList = manager:getUD("resultPtrList")
 			area:GetAllInRange1(manager:getUD("center"), aiObjectType, range, terrainTable or CGameObject.DEFAULT_VISIBLE_TERRAIN_TABLE,
-				resultPtrList, bCheckForLineOfSight or 1, bCheckForNonSprites or 0)
+				-- EEexx fix: `bCheckForLineOfSight or 1` turned an explicit `false` back into "check LOS"
+			resultPtrList, EEex_Utility_Default(bCheckForLineOfSight, 1), bCheckForNonSprites or 0)
 			EEex_Utility_IterateCPtrList(resultPtrList, function(objectID)
 				func(EEex_GameObject_Get(objectID))
 			end)

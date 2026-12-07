@@ -193,9 +193,14 @@ EEex_GameObject_CastUT = EEex_GameObject_CastUserType
 
 function EEex_GameObject_Get(objectID)
 
+	-- EEexx fix: callers commonly pass ids from tables that may be unset; nil is never a valid id.
+	if objectID == nil then
+		return nil
+	end
+
 	local object
 	EEex_RunWithStack(EEex_PointerSize, function(mem)
-		ptr = EEex_PtrToUD(mem, "Pointer<CGameObject>")
+		local ptr = EEex_PtrToUD(mem, "Pointer<CGameObject>") -- EEexx fix: was an accidental global
 		CGameObjectArray.GetShare(objectID, ptr)
 		object = ptr.reference
 	end)
@@ -210,6 +215,7 @@ end
 function EEex_GameObject_GetUnderCursor()
 	local game = EEex_EngineGlobal_CBaldurChitin.m_pObjectGame
 	local curArea = game.m_gameAreas:get(game.m_visibleArea)
+	if curArea == nil then return nil end -- EEexx fix: no visible area (e.g. no game loaded)
 	return EEex_GameObject_Get(curArea.m_iPicked)
 end
 
@@ -220,6 +226,7 @@ end
 function EEex_GameObject_GetUnderCursorID()
 	local game = EEex_EngineGlobal_CBaldurChitin.m_pObjectGame
 	local curArea = game.m_gameAreas:get(game.m_visibleArea)
+	if curArea == nil then return -1 end -- EEexx fix: no visible area (e.g. no game loaded)
 	return curArea.m_iPicked
 end
 
@@ -393,7 +400,7 @@ function EEex_GameObject_ApplyEffect(object, args)
 		{ ["name"] = "target",     ["struct"] = "CPoint"         }, },
 		function(manager)
 
-			itemEffect = manager:getUD("itemEffect")
+			local itemEffect = manager:getUD("itemEffect") -- EEexx fix: was an accidental global
 			EEex_WriteUDArgs(itemEffect, args, {
 				{ "effectID",         EEex_WriteFailType.ERROR        },
 				{ "targetType",       EEex_WriteFailType.DEFAULT, 1   },
@@ -465,7 +472,8 @@ function EEex_GameObject_AttachVisualEffect(object, resref, optionalArgs)
 	local startX       = optionalArgs["startX"]       or targetX
 	local startY       = optionalArgs["startY"]       or targetY
 	local height       = optionalArgs["height"]       or 32
-	local linkToObject = optionalArgs["linkToObject"] or true
+	-- EEexx fix: `or true` made an explicit `linkToObject = false` impossible
+	local linkToObject = EEex_Utility_Default(optionalArgs["linkToObject"], true)
 	local speed        = optionalArgs["speed"]        or -1
 
 	local objectId = EEex_RunWithStackManager({

@@ -1,6 +1,8 @@
 
 EEex_JITNearAsLabel("EEex_PrintPopLuaString", {[[
 
+	#STACK_MOD(8) ; Entered via `call`, the ret ptr broke alignment (was missing, misaligning every call below)
+
 	mov qword ptr ss:[rsp+8], rbx
 	mov qword ptr ss:[rsp+10h], rbp
 
@@ -31,8 +33,8 @@ EEex_JITNearAsLabel("EEex_PrintPopLuaString", {[[
 	#ALIGN_END
 
 	#ALIGN
-	mov qword ptr ss:[rsp+8], 0 ; k
-	mov qword ptr ss:[rsp], 0   ; ctx
+	mov qword ptr ss:[rsp+40], 0 ; k   (stack args go above the 32-byte home space)
+	mov qword ptr ss:[rsp+32], 0 ; ctx
 	mov r9, 0                   ; errfunc
 	mov r8, 0                   ; nresults
 	mov rdx, 1                  ; nargs
@@ -61,6 +63,7 @@ EEex_JITNearAsLabel("EEex_CheckCallError", {[[
 	ret
 
 	error:
+	#STACK_MOD(8) ; Entered via `call`, the ret ptr broke alignment
 	#MAKE_SHADOW_SPACE
 
 	#ALIGN

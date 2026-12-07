@@ -11,7 +11,8 @@ EEex_Assembly_AlreadyLoaded = true
 if not table.pack then
 	table.pack = function(...)
 		local t = {...}
-		t.n = #t
+		-- `#t` is unreliable when the values contain nils; select("#") is exact
+		t.n = select("#", ...)
 		return t
 	end
 	table.unpack = unpack
@@ -820,10 +821,11 @@ function EEex_MemoryManager:init(structEntries, stackModeFunc)
 				if type(constructorFunc) ~= "function" then
 					EEex_TracebackMessage("[EEex_MemoryManager] Invalid constructor.func type!")
 				end
+				-- Call `constructor.func`; `constructor` itself is a (non-callable) table here
 				if constructor.usesManager then
-					constructor(self, structEntry.userData and structEntry.userData or structEntry.address, getArgs(structEntry))
+					constructorFunc(self, structEntry.userData and structEntry.userData or structEntry.address, getArgs(structEntry))
 				else
-					constructor(structEntry.userData and structEntry.userData or structEntry.address, getArgs(structEntry))
+					constructorFunc(structEntry.userData and structEntry.userData or structEntry.address, getArgs(structEntry))
 				end
 			elseif constructor ~= nil then
 				EEex_TracebackMessage("[EEex_MemoryManager] Invalid constructor type!")
@@ -890,7 +892,7 @@ EEex_WriteType = {
 }
 
 function EEex_WriteArgs(address, args, writeDefs)
-	writeTypeFunc = {
+	local writeTypeFunc = { -- local: was leaking into _G
 		[EEex_WriteType.BYTE]    = EEex_Write8,
 		[EEex_WriteType.WORD]    = EEex_Write16,
 		[EEex_WriteType.DWORD]   = EEex_Write32,
@@ -1081,7 +1083,8 @@ function EEex_Split(text, splitBy, usePattern, allowEmptyCapture)
 end
 
 function EEex_Strip(str)
-	return str:gsub("^%s", ""):gsub("%s$", "")
+	-- Strip all leading/trailing whitespace (previously only one character per side)
+	return (str:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
 -------------------
@@ -1344,7 +1347,7 @@ function EEex_WriteUserDataArgs(userdata, args, writeDefs)
 			end
 		end
 		if doWrite then
-			existingVal = userdata[argKey]
+			local existingVal = userdata[argKey] -- local: was leaking into _G
 			if type(existingVal) == "userdata" and existingVal.set then
 				existingVal:set(toWrite)
 			else

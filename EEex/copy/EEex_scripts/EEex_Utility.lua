@@ -169,14 +169,15 @@ function EEex_Utility_Ternary(condition, ifTrue, ifFalse)
 end
 
 function EEex_Utility_TryCatch(func, ...)
-	return { xpcall(func, EEex_ErrorMessageHandler, ...) }
+	-- table.pack records `n` so nil return values are not lost when unpacking
+	return table.pack(xpcall(func, EEex_ErrorMessageHandler, ...))
 end
 
 function EEex_Utility_TryFinally(func, finally, ...)
 	local result = EEex_Utility_TryCatch(func, ...)
 	finally()
 	if not result[1] then error(result[2], 0) end
-	return select(2, table.unpack(result))
+	return table.unpack(result, 2, result.n)
 end
 
 function EEex_Utility_TryIgnore(func, ...)
@@ -185,7 +186,7 @@ function EEex_Utility_TryIgnore(func, ...)
 		print(result[2])
 		return
 	end
-	return select(2, table.unpack(result))
+	return table.unpack(result, 2, result.n)
 end
 
 ---------------

@@ -273,9 +273,12 @@ uiVariant.getValue = EEex_Menu_GetItemVariant
 
 function EEex_Menu_SetItemVariant(variantRefPtr, myVal)
 
-	variant = variantRefPtr.reference
+	local variant = variantRefPtr.reference -- local: was leaking into _G
 	if not variant then
 		variant = EEex_PtrToUD(EEex_Malloc(uiVariant.sizeof), "uiVariant")
+		-- Zero the fresh allocation so the `type` checks below don't read garbage
+		-- (e.g. freeing a garbage strVal / updating a garbage registry index)
+		EEex_MemsetUD(variant, 0x0, uiVariant.sizeof)
 		variantRefPtr.reference = variant
 	end
 

@@ -985,6 +985,9 @@ function EEex_Key_Private_OnPressed(key, bRepeat)
 	EEex_Key_IsDownMap[key] = true
 
 	if not bRepeat then
+		-- A missed key-up (e.g. lost while another window had focus) must not leave a duplicate
+		-- entry behind that a single later release can't remove (stuck scroll / keybind state)
+		EEex_Key_Private_RemoveFromPressedStack(key)
 		EEex_Key_Private_PressedStackSize = EEex_Key_Private_PressedStackSize + 1
 		EEex_Key_Private_PressedStack[EEex_Key_Private_PressedStackSize] = key
 	end
