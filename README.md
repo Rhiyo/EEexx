@@ -12,9 +12,9 @@ A `version.dll` in the game folder starts EEex when the game is launched normall
 Steam overlay and other launchers work. `InfinityLoader.exe` still works too. Turn it off with `UseVersionProxy=0`
 in `InfinityLoader.ini`.
 
-- **Linux / Steam Deck (Proton):** Wine prefers its own `version.dll`, so tell it to use the game's copy once:
-  `WINEPREFIX=<prefix> wine reg add 'HKCU\Software\Wine\AppDefaults\Baldur.exe\DllOverrides' /v version /t REG_SZ /d native,builtin /f`
-  (the Steam prefix is `steamapps/compatdata/<app id>/pfx`; use the game's exe name).
+- **Linux / Steam Deck (Proton):** Wine prefers its own `version.dll`, so tell it to use the game's copy. In Steam,
+  right-click the game, then **Properties → General → Launch Options**, and enter:
+  `WINEDLLOVERRIDES="version=n,b" %command%`
 
 ### Rewritten frame pacing for uncapped FPS
 
