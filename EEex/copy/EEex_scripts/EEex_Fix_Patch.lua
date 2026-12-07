@@ -173,19 +173,43 @@
 
 	EEex_Utility_NewScope(function()
 		local incrementLabel = "Hook-CGameEffectProficiency::ApplyEffect()-Op233Increment"
+
+		-- Each driver entry: label, child register, driver register, expected bytes.
+		-- The expected bytes cover the 6 overwritten bytes (child virtual call) AND
+		-- the 17 bytes that follow it, which copy the child's +0x114 "done" flag
+		-- into the driver. Those trailing instructions name both registers, so the
+		-- check proves which register holds the child and which the driver before
+		-- the C++ helper is allowed to write the driver's param3 (eeexx review).
+		local driverCallerChildIsRdi = {
+			0x48, 0x8B, 0xCF, 0xFF, 0x50, 0x10,                   -- mov rcx, rdi / call [rax+10h]
+			0x83, 0xBF, 0x14, 0x01, 0x00, 0x00, 0x00, 0x74, 0x0A, -- cmp [rdi+114h], 0 / je
+			0xC7, 0x83, 0x14, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, -- mov [rbx+114h], 1
+		}
+		local driverCallerChildIsRbx = {
+			0x48, 0x8B, 0x03, 0xFF, 0x50, 0x10,                   -- mov rax, [rbx] / call [rax+10h]
+			0x83, 0xBB, 0x14, 0x01, 0x00, 0x00, 0x00, 0x74, 0x0A, -- cmp [rbx+114h], 0 / je
+			0xC7, 0x87, 0x14, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, -- mov [rdi+114h], 1
+		}
 		local drivers = {
-			{"Hook-CGameEffectApplyEffect::ApplyEffect()-Op233DrivenCall", "rdi", "rbx", {0x48, 0x8B, 0xCF, 0xFF, 0x50, 0x10}},
-			{"Hook-CGameEffectApplyEffectEquipItem::ApplyEffect()-Op233DrivenCall", "rbx", "rdi", {0x48, 0x8B, 0x03, 0xFF, 0x50, 0x10}},
-			{"Hook-CGameEffectApplyEffectEquipItemType::ApplyEffect()-Op233DrivenCall", "rbx", "rdi", {0x48, 0x8B, 0x03, 0xFF, 0x50, 0x10}},
-			{"Hook-CGameEffectCurseApplyEffect::ApplyEffect()-Op233DrivenCall", "rdi", "rbx", {0x48, 0x8B, 0xCF, 0xFF, 0x50, 0x10}},
+			{"Hook-CGameEffectApplyEffect::ApplyEffect()-Op233DrivenCall", "rdi", "rbx", driverCallerChildIsRdi},
+			{"Hook-CGameEffectApplyEffectEquipItem::ApplyEffect()-Op233DrivenCall", "rbx", "rdi", driverCallerChildIsRbx},
+			{"Hook-CGameEffectApplyEffectEquipItemType::ApplyEffect()-Op233DrivenCall", "rbx", "rdi", driverCallerChildIsRbx},
+			{"Hook-CGameEffectCurseApplyEffect::ApplyEffect()-Op233DrivenCall", "rdi", "rbx", driverCallerChildIsRdi},
 		}
 		local labels = {incrementLabel}
 		for _, driver in ipairs(drivers) do
 			labels[#labels + 1] = driver[1]
 		end
 
+		-- eeexx: every preflight failure skips the whole fix with a log line
+		-- instead of raising (which would abort EEex startup). Nothing has been
+		-- written at that point, so the engine keeps its vanilla op233 behavior.
+		local function skip(reason)
+			print("[!] Opcode 233 fix not installed: "..reason)
+		end
+
 		-- These labels live in the version-specific database. Older versions
-		-- with none of them do not install this fix; a partial set is an error.
+		-- with none of them do not install this fix; a partial set is skipped.
 		local found = 0
 		for _, label in ipairs(labels) do
 			if EEex_TryLabel(label) ~= nil then found = found + 1 end
@@ -196,27 +220,45 @@
 		for _, label in ipairs(labels) do
 			local address = EEex_TryLabel(label)
 			if type(address) ~= "number" or address <= 0 then
-				EEex_Error("Opcode 233 preflight: missing or invalid label "..label)
+				skip("missing or invalid label "..label)
+				return
 			end
 		end
 
-		-- Check every overwritten byte before allocating or writing any hook.
-		-- All instruction bytes, including this JA displacement, agree across
-		-- the three matching builds.
-		local function checkBytes(label, expected)
-			local address = EEex_Label(label)
+		-- Check every overwritten byte (and the bytes the hooks' register
+		-- assumptions rest on) before allocating or writing any hook. These
+		-- bytes were verified identical in BGEE and BG2EE v2.7.3.0.
+		local function checkBytes(address, expected, label)
 			for index, byte in ipairs(expected) do
 				if EEex_ReadU8(address + index - 1) ~= byte then
-					EEex_Error("Opcode 233 preflight: unexpected instruction bytes at "..label)
+					skip("unexpected instruction bytes at "..label.." (+"..(index - 1)..")")
+					return false
 				end
 			end
+			return true
 		end
-		checkBytes(incrementLabel, {0x83, 0xF8, 0x2D, 0x0F, 0x87, 0x47, 0x02, 0x00, 0x00})
-		for _, driver in ipairs(drivers) do checkBytes(driver[1], driver[4]) end
+		local incrementAddress = EEex_Label(incrementLabel)
+		-- Increment arm: cmp eax, 2Dh / ja <return 0>, i.e. the 9 replaced bytes.
+		if not checkBytes(incrementAddress, {0x83, 0xF8, 0x2D, 0x0F, 0x87, 0x47, 0x02, 0x00, 0x00}, incrementLabel) then return end
+		-- Function head, 0x2EA bytes earlier: proves the function is still a
+		-- frameless leaf (no push/sub rsp, so a tail jump returns straight to the
+		-- caller), that rcx is the effect (flags read from [rcx+20h]), that rdx
+		-- is untouched, and that the JNE lands exactly on the hook site.
+		if not checkBytes(incrementAddress - 0x2EA, {
+			0x44, 0x8B, 0x41, 0x20,             -- mov r8d, [rcx+20h]
+			0x41, 0x0F, 0xB7, 0xC0,             -- movzx eax, r8w
+			0x83, 0xC0, 0xA7,                   -- add eax, -59h
+			0x41, 0xC1, 0xE8, 0x10,             -- shr r8d, 10h
+			0x66, 0x45, 0x85, 0xC0,             -- test r8w, r8w
+			0x0F, 0x85, 0xD1, 0x02, 0x00, 0x00, -- jne <hook site>
+		}, incrementLabel.." (function head)") then return end
+		for _, driver in ipairs(drivers) do
+			if not checkBytes(EEex_Label(driver[1]), driver[4], driver[1]) then return end
+		end
 
 		-- A near trampoline avoids assuming the DLL is within rel32 reach.
 		-- No new return address or stack frame is introduced into the leaf.
-		EEex_JITAt(EEex_Label(incrementLabel), {
+		EEex_JITAt(incrementAddress, {
 			"jmp short ", EEex_JITNear({"jmp #L(EEex::Fix_Hook_Op233_ApplyIncrement) #ENDL"}),
 			" #ENDL #REPEAT(4,nop #ENDL)",
 		})
@@ -233,9 +275,13 @@
 					EEex_HookIntegrityWatchdogRegister.R11,
 				}},
 			}, {
+				-- eeexx: the sprite is taken from rdx, the argument register the
+				-- engine already loaded for the original child->ApplyEffect(sprite)
+				-- call, rather than assuming rsi still holds it. (In all four
+				-- v2.7.3.0 drivers rdx == rsi here, but rdx is correct by the ABI.)
 				"#MAKE_SHADOW_SPACE(0) #ENDL",
 				"mov rcx, ", driver[2], " #ENDL", -- child
-				"mov rdx, rsi #ENDL",             -- sprite
+				                                  -- rdx: sprite, already loaded
 				"mov r8, ", driver[3], " #ENDL",  -- driver
 				"call #L(EEex::Fix_Hook_Op233_ApplyDrivenEffect) #ENDL",
 				"#DESTROY_SHADOW_SPACE #ENDL",
