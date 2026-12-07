@@ -4,34 +4,96 @@
 [Rhiyo](https://github.com/Rhiyo). Version: v1.3.1x.** The C++ side lives in
 [Rhiyo/EEexx-InfinityLoader](https://github.com/Rhiyo/EEexx-InfinityLoader) (fork of Bubb13/InfinityLoader).
 
-What it changes:
+## What EEexx changes over EEex v1.3.1
 
-- **No launcher needed.** A `version.dll` in the game folder starts EEex when the game is launched normally, so
-  Steam's Play button, the Steam overlay and other launchers work. `InfinityLoader.exe` still works too. Turn it off
-  with `UseVersionProxy=0` in `InfinityLoader.ini`.
-  - **Linux / Steam Deck (Proton):** Wine prefers its own `version.dll`, so tell it to use the game's copy once:
-    `WINEPREFIX=<prefix> wine reg add 'HKCU\Software\Wine\AppDefaults\Baldur.exe\DllOverrides' /v version /t REG_SZ /d native,builtin /f`
-    (the Steam prefix is `steamapps/compatdata/<app id>/pfx`; use the game's exe name).
-- **Bug fixes:**
-  - A Lua stack leak in op403 (screen effects) when a mod's immunity function errors, and the main-loop stack dump
-    that printed the whole leaked stack every frame, slowing the game down over time
-    ([EEex#150](https://github.com/Bubb13/EEex/issues/150)).
-  - Uncapped FPS: see below ([EEex#124](https://github.com/Bubb13/EEex/issues/124)).
-  - Loader: pattern cache only trusted after a complete, successful search and keyed on the exe's name, size and
-    time; the loader never launches itself; failures under Wine show a message instead of hanging or failing
-    silently.
+### No launcher needed
 
-- **Rewritten frame pacing for uncapped FPS** (`FramePacer`, tested with a simulated clock in CI). Compared with
-  upstream on the same simulated loop:
+A `version.dll` in the game folder starts EEex when the game is launched normally, so Steam's Play button, the
+Steam overlay and other launchers work. `InfinityLoader.exe` still works too. Turn it off with `UseVersionProxy=0`
+in `InfinityLoader.ini`.
 
-  | Situation | Upstream v1.3.1 | EEexx |
-  |---|---|---|
-  | Game speed just after a 3 s stall (area load) | 70 ticks/s (fast-forward) | 30 ticks/s |
-  | Alt-tabbed, VSync off, no limit | 516 FPS | 30 FPS |
-  | FPS limit 141 | 139.9 FPS | 141 FPS |
-  | Display reports 1 Hz ("hardware default") | 1 FPS | 60 FPS |
+- **Linux / Steam Deck (Proton):** Wine prefers its own `version.dll`, so tell it to use the game's copy once:
+  `WINEPREFIX=<prefix> wine reg add 'HKCU\Software\Wine\AppDefaults\Baldur.exe\DllOverrides' /v version /t REG_SZ /d native,builtin /f`
+  (the Steam prefix is `steamapps/compatdata/<app id>/pfx`; use the game's exe name).
 
-  Sleeps also use a high-resolution timer where Windows supports it, so less CPU is spent busy-waiting.
+### Rewritten frame pacing for uncapped FPS
+
+Fixes [EEex#124](https://github.com/Bubb13/EEex/issues/124). The new `FramePacer` is tested with a simulated clock
+in CI. Compared with upstream on the same simulated loop:
+
+| Situation | Upstream v1.3.1 | EEexx |
+|---|---|---|
+| Game speed just after a 3 s stall (area load) | 70 ticks/s (fast-forward) | 30 ticks/s |
+| Alt-tabbed, VSync off, no limit | 516 FPS | 30 FPS |
+| FPS limit 141 | 139.9 FPS | 141 FPS |
+| Display reports 1 Hz ("hardware default") | 1 FPS | 60 FPS |
+
+Sleeps also use a high-resolution timer where Windows supports it, so less CPU is spent busy-waiting.
+
+### Open upstream pull requests merged
+
+| Pull request | Fix |
+|---|---|
+| [EEex#148](https://github.com/Bubb13/EEex/pull/148) + [InfinityLoader#19](https://github.com/Bubb13/InfinityLoader/pull/19) | ITEMANIM.2DA |
+| [EEex#152](https://github.com/Bubb13/EEex/pull/152) + [InfinityLoader#21](https://github.com/Bubb13/InfinityLoader/pull/21) | Opcode 180 |
+| [EEex#157](https://github.com/Bubb13/EEex/pull/157) + [InfinityLoader#26](https://github.com/Bubb13/InfinityLoader/pull/26) | Barbarian and mage multiclass item usability |
+| [EEex#162](https://github.com/Bubb13/EEex/pull/162) + [InfinityLoader#32](https://github.com/Bubb13/InfinityLoader/pull/32) | Opcode 233 proficiency increments: Halberd crash, Axe written to the wrong stats, Long Sword subtraction, lost param3 |
+| [EEex#167](https://github.com/Bubb13/EEex/pull/167) | Guard corpse sight and repeated death bookkeeping |
+| [EEex#170](https://github.com/Bubb13/EEex/pull/170) | Keep selectors during event trigger evaluation |
+
+The opcode 233 fix checks the game's code before patching it. If anything doesn't match, it prints
+`Opcode 233 fix not installed` and leaves that part of the game unchanged instead of stopping EEex from starting.
+
+### Bug fixes
+
+**Slowdowns, crashes and memory errors**
+
+- A Lua stack leak in opcode 403 (screen effects) when a mod's immunity function errors, and a debug stack dump that
+  printed the whole leaked stack every frame, slowing the game down over time
+  ([EEex#150](https://github.com/Bubb13/EEex/issues/150)).
+- Other Lua stack leaks: `RegisterSlicedRect` could write past the end of the Lua stack, and every failed startup
+  chunk or UI file left a value behind.
+- A use-after-free when destroying UI templates.
+- An out-of-bounds write from opcode 405 with an invalid button index.
+- `EEex_SetUDGCFunc(nil, ...)` crashed the game.
+- A malformed line in `function_names.db` crashed the game at startup.
+- Opening the debug window twice ran two window threads.
+
+**Gameplay and the Lua API**
+
+- Item abilities after the first read the wrong memory (`EEex_Resource_GetItemAbility`, `CItem:getAbility()`).
+- Ranged extra effects (opcode 249) overwrote the effect's flags instead of adding a bit to them.
+- Creature data saved by mods: negative numbers came back wrong after loading (-200 loaded as 56).
+- Saved object IDs could be corrupted by sign extension.
+- `MatchObject` with a range of 65535 turned the range check off.
+- Arguments that couldn't be passed as `false` because of `x or true`, missing nil checks when there is no visible
+  area, and a few dozen accidental globals that could clash with other mods.
+- `TryCatch`/`TryFinally`/`TryIgnore` dropped nil return values; a key-down with no key-up no longer leaves a key stuck.
+
+**Uncapped FPS**
+
+- Game logic froze for a few seconds after loading screens.
+- Long scripted scrolls snapped instantly (integer overflow).
+- Screen shake could divide by zero and always started at nearly the same point.
+
+**Assembly hooks**
+
+- A helper could call into Lua with the stack misaligned.
+- Lua call arguments were written into the callee's reserved space.
+
+**Loader**
+
+- The pattern cache is only trusted after a complete, successful search. It is keyed on the exe's name, size and
+  time, and each cached address is checked against the pattern's bytes before use.
+- The loader never launches itself.
+- Failures under Wine show a message instead of hanging or failing silently.
+- Failed `DuplicateHandle`/`OpenProcess` calls and out-of-range pattern searches are checked.
+
+### Building
+
+The C++ side builds on GitHub's Windows runner on every push (Actions, "Build (Windows, MSBuild)"). EEex.dll and
+LuaBindings also need Microsoft's D3DX headers. They have their own licence, so they are only built when you run the
+workflow by hand and tick the licence box.
 
 Mods that depend on EEex keep working: the installer is still `EEex.tp2` and the Lua API is unchanged.
 
